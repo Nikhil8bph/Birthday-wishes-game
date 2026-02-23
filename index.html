@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Vijeeta's Birthday Food Feast</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            touch-action: none;
+            overflow: hidden;
+            background: linear-gradient(180deg, #ff9a9e 0%, #fad0c4 99%, #fad0c4 100%);
+        }
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            max-width: 600px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.2);
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+        }
+        .food {
+            position: absolute;
+            font-size: 2.5rem;
+            user-select: none;
+            cursor: pointer;
+        }
+        #player {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 4rem;
+            transition: left 0.1s ease-out;
+            z-index: 10;
+        }
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background-color: #f00;
+            z-index: 5;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center">
+
+<div id="game-container">
+    <!-- UI Header -->
+    <div class="absolute top-0 w-full p-4 flex justify-between items-center z-20 pointer-events-none">
+        <div class="bg-white/80 rounded-full px-4 py-1 shadow-md">
+            <span class="text-pink-600 font-bold">Score: <span id="score">0</span></span>
+        </div>
+        <div class="bg-white/80 rounded-full px-4 py-1 shadow-md">
+            <span class="text-pink-600 font-bold">Vijeeta Sharma 🎂</span>
+        </div>
+    </div>
+
+    <!-- Start Screen -->
+    <div id="start-screen" class="absolute inset-0 bg-white/95 z-30 flex flex-col items-center justify-center p-6 text-center">
+        <h1 class="text-4xl font-bold text-pink-600 mb-2">Happy Birthday Vijeeta! 🎁</h1>
+        <p class="text-lg text-gray-700 mb-6">Are you ready for your birthday feast?</p>
+        <div class="text-sm bg-pink-50 p-4 rounded-xl mb-6 text-pink-800 border border-pink-200">
+            <strong class="text-lg">How to Play:</strong><br>
+            <div class="mt-2 text-left space-y-1">
+                <p>✅ <strong>Catch:</strong> 🍕 🍔 🍰 🍦 🍩 (+1 Point)</p>
+                <p>❌ <strong>Avoid:</strong> 🥦 (-2 Points)</p>
+            </div>
+            <span class="block mt-4 italic">Swipe or move your mouse to catch the food!</span>
+        </div>
+        <button id="start-btn" class="bg-pink-500 hover:bg-pink-600 text-white font-bold py-4 px-10 rounded-full text-xl shadow-lg transform transition active:scale-95">
+            START FEASTING! 🚀
+        </button>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="game-over" class="absolute inset-0 bg-white/95 z-30 flex flex-col items-center justify-center p-6 text-center hidden">
+        <h2 class="text-3xl font-bold text-pink-600 mb-4" id="final-wish">Amazing job, Vijeeta!</h2>
+        <p class="text-xl mb-2">Your Score: <span id="final-score" class="font-bold text-3xl text-pink-500">0</span></p>
+        <p class="text-gray-600 mb-8 px-4" id="eng-msg"></p>
+        <button onclick="location.reload()" class="bg-pink-500 hover:bg-pink-600 text-white font-bold py-3 px-10 rounded-full text-lg shadow-lg">
+            Play Again 🔄
+        </button>
+    </div>
+
+    <!-- Player Character -->
+    <div id="player">😋</div>
+
+    <!-- Visual Feedback -->
+    <div id="feedback" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-5xl font-bold text-white pointer-events-none opacity-0 transition-opacity"></div>
+</div>
+
+<script>
+    const container = document.getElementById('game-container');
+    const player = document.getElementById('player');
+    const scoreElement = document.getElementById('score');
+    const startScreen = document.getElementById('start-screen');
+    const gameOverScreen = document.getElementById('game-over');
+    const startBtn = document.getElementById('start-btn');
+    const feedback = document.getElementById('feedback');
+
+    let score = 0;
+    let gameActive = false;
+    let spawnRate = 1000;
+    let gameTimer;
+    
+    const foods = ['🍕', '🍔', '🍰', '🍦', '🍩', '🍪', '🥘', '🧁', '🍓', '🥨'];
+    const obstacles = ['🥦'];
+
+    // Move player logic
+    const movePlayer = (e) => {
+        if (!gameActive) return;
+        const x = e.type.includes('touch') ? e.touches[0].clientX : e.clientX;
+        const rect = container.getBoundingClientRect();
+        let relativeX = x - rect.left;
+        
+        // Boundaries
+        if (relativeX < 40) relativeX = 40;
+        if (relativeX > rect.width - 40) relativeX = rect.width - 40;
+        
+        const percent = (relativeX / rect.width) * 100;
+        player.style.left = `${percent}%`;
+    };
+
+    container.addEventListener('mousemove', movePlayer);
+    container.addEventListener('touchstart', movePlayer);
+    container.addEventListener('touchmove', movePlayer);
+
+    const createItem = () => {
+        if (!gameActive) return;
+
+        const item = document.createElement('div');
+        const isObstacle = Math.random() < 0.2; // 20% chance for broccoli
+        const type = isObstacle ? obstacles[0] : foods[Math.floor(Math.random() * foods.length)];
+        
+        item.className = 'food';
+        item.innerHTML = type;
+        item.style.left = `${Math.random() * 80 + 10}%`;
+        item.style.top = `-60px`;
+        container.appendChild(item);
+
+        const speed = 4 + Math.random() * 3 + (score / 15);
+        let pos = -60;
+
+        const fallInterval = setInterval(() => {
+            if (!gameActive) {
+                clearInterval(fallInterval);
+                item.remove();
+                return;
+            }
+
+            pos += speed;
+            item.style.top = `${pos}px`;
+
+            const itemRect = item.getBoundingClientRect();
+            const playerRect = player.getBoundingClientRect();
+
+            // Collision check
+            if (
+                itemRect.bottom >= playerRect.top + 20 &&
+                itemRect.top <= playerRect.bottom - 20 &&
+                itemRect.right >= playerRect.left + 10 &&
+                itemRect.left <= playerRect.right - 10
+            ) {
+                clearInterval(fallInterval);
+                handleCatch(type);
+                item.remove();
+            }
+
+            if (pos > window.innerHeight) {
+                clearInterval(fallInterval);
+                item.remove();
+            }
+        }, 20);
+    };
+
+    const handleCatch = (type) => {
+        if (obstacles.includes(type)) {
+            score -= 2;
+            player.innerHTML = '🤢';
+            showFeedback('-2', '#ef4444');
+            setTimeout(() => player.innerHTML = '😋', 500);
+        } else {
+            score += 1;
+            player.innerHTML = '🤤';
+            showFeedback('+1', '#ffffff');
+            setTimeout(() => player.innerHTML = '😋', 500);
+            
+            if (score === 50) endGame(true);
+        }
+        scoreElement.innerText = Math.max(0, score);
+    };
+
+    const showFeedback = (text, color) => {
+        feedback.innerText = text;
+        feedback.style.color = color;
+        feedback.style.opacity = '1';
+        setTimeout(() => feedback.style.opacity = '0', 600);
+    };
+
+    const endGame = (win = false) => {
+        gameActive = false;
+        clearInterval(gameTimer);
+        gameOverScreen.classList.remove('hidden');
+        document.getElementById('final-score').innerText = Math.max(0, score);
+        
+        const finalWish = document.getElementById('final-wish');
+        const engMsg = document.getElementById('eng-msg');
+        
+        if (score >= 30 || win) {
+            finalWish.innerText = "Happy Birthday, Vijeeta! 🎉";
+            engMsg.innerText = "You are a true foodie! You've collected enough treats for a giant party. Hope your day is as sweet as that cake!";
+            createConfetti();
+        } else {
+            finalWish.innerText = "Keep Feasting, Vijeeta!";
+            engMsg.innerText = "Not quite enough for the party yet! Want to try again and collect more snacks?";
+        }
+    };
+
+    const createConfetti = () => {
+        for(let i=0; i<60; i++) {
+            const conf = document.createElement('div');
+            conf.className = 'confetti';
+            conf.style.left = Math.random() * 100 + 'vw';
+            conf.style.backgroundColor = `hsl(${Math.random() * 360}, 80%, 60%)`;
+            conf.style.top = '-10px';
+            conf.style.borderRadius = Math.random() > 0.5 ? '50%' : '0%';
+            container.appendChild(conf);
+            
+            let cPos = -10;
+            const cSpeed = 3 + Math.random() * 6;
+            const drift = (Math.random() - 0.5) * 3;
+            
+            const cInterval = setInterval(() => {
+                cPos += cSpeed;
+                conf.style.top = cPos + 'px';
+                conf.style.left = (parseFloat(conf.style.left) + drift) + 'vw';
+                if(cPos > window.innerHeight) {
+                    clearInterval(cInterval);
+                    conf.remove();
+                }
+            }, 20);
+        }
+    };
+
+    startBtn.addEventListener('click', () => {
+        startScreen.classList.add('hidden');
+        gameActive = true;
+        score = 0;
+        scoreElement.innerText = score;
+        gameTimer = setInterval(createItem, 900);
+    });
+
+</script>
+</body>
+</html>
+
